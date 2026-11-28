@@ -235,7 +235,9 @@ function Student({ user, onLogout }) {
       const video = e.c.videos.find(v => v.id === route.videoId) || null
       const fi = video ? flatVideos.findIndex(x => x.v.id === video.id) : -1
       const go = d => { const t = flatVideos[fi + d]; if (t) nav('chapter', { chapterId: t.c.id, videoId: t.v.id }) }
+      const nx = allChapters[allChapters.findIndex(x => x.c.id === e.c.id) + 1]
       content = <ChapterView section={e.s} sectionIndex={e.si} chapter={e.c} video={video} doneVideos={doneVideos} doneChapters={doneChapters}
+        nextChapter={nx ? { chapter: nx.c, sectionIndex: nx.si } : null} onOpenChapter={id => openChapter(id)}
         onSelectVideo={vid => nav('chapter', { chapterId: e.c.id, videoId: vid })} onToggleVideo={() => video && toggleVideo(video)} onToggleChapter={() => toggleChapter(e.c.id)}
         onOpenPdf={openPdf} onBack={() => nav('course', { sectionId: e.s.id })} onPrev={() => go(-1)} onNext={() => go(1)} hasPrev={fi > 0} hasNext={fi >= 0 && fi < flatVideos.length - 1} />
     }

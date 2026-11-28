@@ -1,6 +1,6 @@
 'use client'
 import { useEffect } from 'react'
-import { Icon, Bar } from './ui'
+import { Icon, Bar, Ring } from './ui'
 import { ChapterCard } from './Home'
 import { hueOf, splitTitle, splitSection, getVideoEmbed } from '../lib/gamification'
 
@@ -45,7 +45,7 @@ export function CourseIndex({ sections, doneVideos, doneChapters, focusSectionId
   )
 }
 
-export function ChapterView({ section, sectionIndex, chapter, video, doneVideos, doneChapters, onSelectVideo, onToggleVideo, onToggleChapter, onOpenPdf, onBack, onPrev, onNext, hasPrev, hasNext }) {
+export function ChapterView({ section, sectionIndex, chapter, video, doneVideos, doneChapters, nextChapter, onOpenChapter, onSelectVideo, onToggleVideo, onToggleChapter, onOpenPdf, onBack, onPrev, onNext, hasPrev, hasNext }) {
   const h = hueOf(sectionIndex)
   const t = splitTitle(chapter.title)
   const st = splitSection(section.title)
@@ -53,65 +53,92 @@ export function ChapterView({ section, sectionIndex, chapter, video, doneVideos,
   const vIdx = video ? chapter.videos.findIndex(v => v.id === video.id) : -1
   const isDone = video && doneVideos.has(video.id)
   const chDone = doneChapters.has(chapter.id)
+  const seen = chapter.videos.filter(v => doneVideos.has(v.id)).length
   const docs = [
-    { key: 'cours', label: 'Fiche de cours', url: chapter.pdf_url, cls: 'c1' },
-    { key: 'exercices', label: 'Exercices', url: chapter.exercises_pdf_url, cls: 'c2' },
-    { key: 'auto-eval', label: 'Auto-évaluation', url: chapter.eval_pdf_url, cls: 'c3' },
-  ]
+    { key: 'cours', label: 'Fiche de cours', hint: "L'essentiel à retenir", url: chapter.pdf_url, icon: 'book', k: '#2F67C9' },
+    { key: 'exercices', label: 'Exercices', hint: "Pour t'entraîner", url: chapter.exercises_pdf_url, icon: 'pencil', k: '#9A5F00' },
+    { key: 'auto-eval', label: 'Auto-évaluation', hint: 'Pour vérifier que tu as compris', url: chapter.eval_pdf_url, icon: 'target', k: '#0F7A5C' },
+  ].filter(d => d.url)
+  const nt = nextChapter ? splitTitle(nextChapter.chapter.title) : null
+  const nh = nextChapter ? hueOf(nextChapter.sectionIndex) : null
+  // Bouton principal : valide la vidéo puis enchaîne (vidéo suivante du chapitre, sinon chapitre suivant)
+  const nextInChapter = vIdx >= 0 ? chapter.videos[vIdx + 1] : null
+  const mainLabel = !isDone
+    ? (nextInChapter ? "J'ai compris, vidéo suivante" : "J'ai compris")
+    : (nextInChapter ? 'Vidéo suivante' : nextChapter ? 'Chapitre suivant' : 'Chapitre terminé')
+  const understood = () => {
+    if (!isDone) onToggleVideo()
+    if (nextInChapter) onSelectVideo(nextInChapter.id)
+    else if (isDone && nextChapter) onOpenChapter(nextChapter.chapter.id)
+  }
 
   return (
     <main className="page" style={{ '--h': h.h, '--hk': h.k }}>
-      <div><button className="back" onClick={onBack}><Icon name="left" size={16} />Tous les cours</button></div>
-      <section className="page-head" style={{ paddingTop: 0 }}>
-        <div style={{ minWidth: 0 }}>
-          <div className="eyebrow" style={{ color: h.k }}>{st.tag} · {st.title}</div>
-          <h1 className="h1" style={{ marginTop: 6 }}>{t.num && <span style={{ color: h.k }}>{t.num}. </span>}{t.title}</h1>
+      <header className="ch-head">
+        <div style={{ minWidth: 0, display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <button className="back" onClick={onBack} style={{ padding: 0 }}><Icon name="left" size={16} />Cours</button>
+            <span className="modchip">{st.num === '0' ? 'Bienvenue' : `${st.tag} · ${st.title}`}</span>
+          </div>
+          <h1>{t.num && <span style={{ color: h.k }}>{t.num}. </span>}{t.title}</h1>
         </div>
-        <button className={`btn sm ${chDone ? 'ok' : 'ghost'}`} onClick={onToggleChapter}>
-          <Icon name="check" size={15} stroke={2.6} />{chDone ? 'Chapitre terminé' : 'Marquer le chapitre terminé'}
-        </button>
-      </section>
+      </header>
 
       <div className="chapter">
         <div style={{ display: 'grid', gap: 14, minWidth: 0 }}>
           <div className="player">
-            {!video ? <div className="empty"><div><b>Pas encore de vidéo ici.</b><br />Les fiches PDF sont disponibles en dessous.</div></div>
+            {!video ? <div className="empty"><div><b>Pas encore de vidéo ici.</b><br />Les fiches sont disponibles à droite.</div></div>
               : embed?.type === 'mp4' ? <video key={video.id} controls src={embed.url} />
               : embed ? <iframe key={video.id} src={embed.url} title={video.title} allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
               : <div className="empty"><div><b>Vidéo bientôt disponible.</b></div></div>}
           </div>
+
           {video && (
-            <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div className="small mu num">Vidéo {vIdx + 1} sur {chapter.videos.length}{video.duration_minutes > 0 ? ` · ${video.duration_minutes} min` : ''}</div>
-                  <h2 className="h2" style={{ marginTop: 2 }}>{video.title}</h2>
+            <section className="now-card glass tint">
+              <div className="now-top">
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="eyebrow" style={{ color: h.k }}>Vidéo {vIdx + 1} sur {chapter.videos.length}{video.duration_minutes > 0 ? ` · ${video.duration_minutes} min` : ''}</div>
+                  <h2>{video.title}</h2>
                 </div>
+                {isDone && <button className="seen-pill" onClick={onToggleVideo} title="Retirer « vue »"><Icon name="check" size={13} stroke={3} />Vue</button>}
               </div>
-              <div className="vnav">
-                <button className="btn ghost" onClick={onPrev} disabled={!hasPrev}><Icon name="left" size={16} />Précédente</button>
-                <button className={`btn ${isDone ? 'ok' : ''}`} onClick={onToggleVideo}><Icon name="check" size={16} stroke={2.6} />{isDone ? 'Vue' : "J'ai compris"}</button>
-                <button className="btn ghost" onClick={onNext} disabled={!hasNext}>Suivante<Icon name="right" size={16} /></button>
+              <div className="segs" role="list" aria-label="Vidéos du chapitre">
+                {chapter.videos.map((v, i) => (
+                  <button key={v.id} role="listitem" className={`seg ${doneVideos.has(v.id) ? 'done' : ''} ${v.id === video.id ? 'now' : ''}`} onClick={() => onSelectVideo(v.id)} title={`${i + 1}. ${v.title}`} aria-label={`Vidéo ${i + 1} : ${v.title}`} />
+                ))}
               </div>
-            </>
-          )}
-          <div style={{ display: 'grid', gap: 10 }}>
-            <h3 className="h3">Fiches du chapitre</h3>
-            <div className="docs">
-              {docs.map(d => (
-                <button key={d.key} className={`doc ${d.cls}`} disabled={!d.url} onClick={() => d.url && onOpenPdf(d.url, `${t.title} · ${d.label}`, d.key)}>
-                  <em>PDF</em><b>{d.label}</b>
+              <div className="now-acts">
+                <button className="iconbtn big" onClick={onPrev} disabled={!hasPrev} aria-label="Vidéo précédente" title="Vidéo précédente"><Icon name="left" size={18} /></button>
+                <button className="btn main" onClick={understood}>
+                  {!isDone && <Icon name="check" size={16} stroke={2.6} />}
+                  <span className="lbl-long">{mainLabel}</span>
+                  <span className="lbl-short">{!isDone ? "J'ai compris" : nextInChapter ? 'Suivante' : nextChapter ? 'Chapitre suivant' : 'Terminé'}</span>
+                  {(nextInChapter || nextChapter) && <Icon name="right" size={16} />}
                 </button>
-              ))}
-            </div>
-          </div>
+                <button className="iconbtn big" onClick={onNext} disabled={!hasNext} aria-label="Vidéo suivante" title="Vidéo suivante"><Icon name="right" size={18} /></button>
+              </div>
+            </section>
+          )}
+
+          {nextChapter && (
+            <button className="next-ch glass tint hover-lift" style={{ '--h': nh.h, '--hk': nh.k }} onClick={() => onOpenChapter(nextChapter.chapter.id)}>
+              <span className="nn">{nt.num || <Icon name="sparkle" size={18} />}</span>
+              <span style={{ minWidth: 0, flex: 1 }}>
+                <span className="eyebrow" style={{ color: nh.k }}>Chapitre suivant</span>
+                <b>{nt.title}</b>
+                <span className="small mu">{nextChapter.chapter.videos.length} vidéos · {[nextChapter.chapter.pdf_url, nextChapter.chapter.exercises_pdf_url, nextChapter.chapter.eval_pdf_url].filter(Boolean).length} fiches</span>
+              </span>
+              <Icon name="right" size={20} />
+            </button>
+          )}
         </div>
 
-        <aside className="glass" style={{ display: 'grid' }} aria-label="Vidéos du chapitre">
-          <div style={{ padding: '16px 18px 4px', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <h3 className="h3">Vidéos</h3>
-            <span className="small mu num">{chapter.videos.filter(v => doneVideos.has(v.id)).length}/{chapter.videos.length} vues</span>
+        <aside className="side glass" aria-label="Ce chapitre">
+          <div className="side-head tint">
+            <Ring pct={chapter.videos.length ? (seen / chapter.videos.length) * 100 : 0} size={58} a={h.k} b={h.h}>{seen}<small>/{chapter.videos.length}</small></Ring>
+            <div><b>Ce chapitre</b><span className="small mu">{chDone ? 'Terminé, bravo !' : `${seen} vidéo${seen > 1 ? 's' : ''} vue${seen > 1 ? 's' : ''} sur ${chapter.videos.length}`}</span></div>
           </div>
+
           <div className="eps">
             {chapter.videos.map((v, i) => {
               const d = doneVideos.has(v.id), now = video?.id === v.id
@@ -125,11 +152,32 @@ export function ChapterView({ section, sectionIndex, chapter, video, doneVideos,
             })}
             {!chapter.videos.length && <p className="small mu" style={{ padding: 12 }}>Aucune vidéo pour ce chapitre.</p>}
           </div>
+
+          {docs.length > 0 && (
+            <div className="side-sec">
+              <div className="side-title">Fiches du chapitre</div>
+              <div className="doc-tiles">
+                {docs.map(d => (
+                  <button key={d.key} className={`doc-tile ${d.key}`} onClick={() => onOpenPdf(d.url, `${t.title} · ${d.label}`, d.key)} title={d.hint}>
+                    <span className="ico"><Icon name={d.icon} size={16} /></span>
+                    <b>{d.label}</b>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="side-sec">
+            <button className={`btn block ${chDone ? 'ok' : 'ghost'}`} onClick={onToggleChapter}>
+              <Icon name="check" size={15} stroke={2.6} />{chDone ? 'Chapitre terminé' : 'Marquer le chapitre terminé'}
+            </button>
+          </div>
         </aside>
       </div>
     </main>
   )
 }
+
 
 // Les liens Google Docs / Drive « edit » ou « view » refusent l'affichage intégré : on passe par « preview ».
 function embeddable(url) {
