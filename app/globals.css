@@ -1,7 +1,7 @@
 /* ═══ Brevet Booster · Prisme Bento ═══
    Fond clair traversé de halos de couleur, cartes en verre dépoli, tuiles Bento. */
 :root {
-  --bg: #F4F6FB;
+  --bg: #E8ECF4;
   --tx: #101A2E;
   --mu: #5D6B84;
   --mu2: #8A96AB;
@@ -14,10 +14,10 @@
   --warn: #9A5F00;
   --warn-bg: rgba(255, 211, 110, .5);
   --sun: #FFC94D;
-  --glass: rgba(255, 255, 255, .55);
-  --glass-strong: rgba(255, 255, 255, .78);
+  --glass: rgba(255, 255, 255, .8);
+  --glass-strong: rgba(255, 255, 255, .92);
   --edge: rgba(255, 255, 255, .92);
-  --shade: rgba(30, 50, 100, .30);
+  --shade: rgba(30, 50, 100, .42);
   --track: rgba(16, 26, 46, .08);
   --btn: #101A2E;
   --f-d: var(--font-sora), 'Sora', system-ui, sans-serif;
@@ -61,12 +61,12 @@ img { max-width: 100%; }
   backdrop-filter: blur(22px) saturate(1.5);
   -webkit-backdrop-filter: blur(22px) saturate(1.5);
   border: 1px solid var(--edge);
-  box-shadow: inset 0 1px 0 #fff, 0 24px 44px -28px var(--shade);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(16, 26, 46, .06), 0 2px 6px -2px rgba(16, 26, 46, .10), 0 22px 40px -24px var(--shade);
   border-radius: var(--r-xl);
 }
 .glass-strong { background: var(--glass-strong); }
 .hover-lift { transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; }
-.hover-lift:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 #fff, 0 30px 50px -26px var(--shade); }
+.hover-lift:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(16, 26, 46, .08), 0 4px 10px -4px rgba(16, 26, 46, .12), 0 30px 50px -24px var(--shade); }
 
 /* ── Mise en page ── */
 .app { min-height: 100vh; padding-bottom: calc(var(--nav-h) + 28px + env(safe-area-inset-bottom, 0px)); }
@@ -153,7 +153,7 @@ img { max-width: 100%; }
 .t-resume h2 { font: 800 clamp(28px, 3.4vw, 38px)/1.02 var(--f-d); letter-spacing: -.045em; margin: 10px 0 8px; max-width: 420px; text-wrap: balance; }
 .t-ring { flex-direction: row; align-items: center; gap: 16px; }
 /* Tuiles « entre-deux » : verre légèrement teinté de la couleur du thème + petit halo */
-.tint { background: linear-gradient(155deg, color-mix(in srgb, var(--h, #9EC5FF) 30%, rgba(255,255,255,.72)), rgba(255,255,255,.58) 70%); position: relative; overflow: hidden; isolation: isolate; }
+.tint { background: linear-gradient(155deg, color-mix(in srgb, var(--h, #9EC5FF) 30%, rgba(255,255,255,.9)), rgba(255,255,255,.82) 70%); position: relative; overflow: hidden; isolation: isolate; }
 .tint::before { content: ""; position: absolute; width: 130px; height: 130px; border-radius: 50%; right: -40px; top: -46px; background: var(--h, #9EC5FF); filter: blur(26px); opacity: .55; z-index: -1; transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .3s; }
 .tint:hover::before { transform: scale(1.25); opacity: .75; }
 .stat-tile { padding: 16px 18px; display: grid; gap: 8px; align-content: start; text-align: left; }
@@ -190,7 +190,7 @@ img { max-width: 100%; }
 .mod { padding: 16px; border-radius: var(--r-lg); text-align: left; display: grid; gap: 8px; align-content: space-between; min-height: 132px; }
 .mod .k { font: 800 26px/1 var(--f-d); letter-spacing: -.04em; color: var(--hk); }
 .mod .t { font: 600 13px/1.25 var(--f-d); }
-.mod .bar { background: rgba(255,255,255,.7); }
+.mod .bar { background: rgba(16, 26, 46, .08); }
 .mod .bar > i { background: var(--hk); }
 .mod .meta { font-size: 11.5px; color: var(--mu); }
 .mod.cur { box-shadow: inset 0 0 0 2px var(--hk), 0 24px 44px -26px var(--shade); }
