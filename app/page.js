@@ -131,7 +131,7 @@ function Student({ user, onLogout }) {
         await supabase.from('student_streaks').insert(row); setStreak(row); return
       }
       if (ex.last_login === today) { setStreak(ex); await supabase.from('student_streaks').update({ last_login_time: now }).eq('id', ex.id); return }
-      const yest = new Date(Date.now() - 86400000).toISOString().split('T')[0]
+      const yest = todayISO(-1)
       const cur = ex.last_login === yest ? (ex.current_streak || 0) + 1 : 1
       const row = { current_streak: cur, best_streak: Math.max(cur, ex.best_streak || 0), total_logins: (ex.total_logins || 0) + 1, last_login: today, last_login_time: now }
       await supabase.from('student_streaks').update(row).eq('id', ex.id)
@@ -140,21 +140,53 @@ function Student({ user, onLogout }) {
     } catch { setStreak({ current_streak: 0 }) }
   })() }, [uid, earnXP])
 
-  // ── Temps passé (toutes les 30 s, seulement quand l'onglet est visible) ──
+  // ── Temps de travail : ne compte que le temps actif ──
+  // L'élève est actif s'il a bougé la souris, tapé, fait défiler ou touché l'écran dans les 2 dernières minutes,
+  // ou s'il a cliqué dans le lecteur vidéo (il regarde une vidéo ; limité à 20 min sans autre geste).
+  // Un seul onglet compte à la fois ; le temps est envoyé toutes les minutes et quand l'élève quitte la page.
   useEffect(() => {
-    const ping = async () => {
-      if (document.visibilityState !== 'visible') return
-      const today = todayISO()
+    const TICK = 15, IDLE = 120000, VIDEO = 20 * 60000, KEY = 'bb-onglet-chrono'
+    const tabId = Math.random().toString(36).slice(2)
+    let lastAct = Date.now(), pending = 0, sending = false
+    const act = () => { lastAct = Date.now() }
+    const events = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart']
+    events.forEach(e => window.addEventListener(e, act, { passive: true }))
+    // Un seul onglet « chronomètre » : celui qui a pris la main récemment
+    const leader = () => {
+      try {
+        const cur = JSON.parse(localStorage.getItem(KEY) || 'null')
+        if (!cur || cur.id === tabId || Date.now() - cur.t > 3 * TICK * 1000) { localStorage.setItem(KEY, JSON.stringify({ id: tabId, t: Date.now() })); return true }
+        return false
+      } catch { return true }
+    }
+    const flush = async () => {
+      if (sending || pending < 1) return
+      sending = true
+      const secs = pending, today = todayISO(); pending = 0
       try {
         const { data } = await supabase.from('time_tracking').select('id, total_seconds').eq('user_id', uid).eq('session_date', today).maybeSingle()
-        if (data) await supabase.from('time_tracking').update({ total_seconds: data.total_seconds + 30, last_ping: new Date().toISOString() }).eq('id', data.id)
-        else await supabase.from('time_tracking').insert({ user_id: uid, session_date: today, total_seconds: 30, last_ping: new Date().toISOString() })
-        setTotalTime(t => t + 30)
+        if (data) await supabase.from('time_tracking').update({ total_seconds: data.total_seconds + secs, last_ping: new Date().toISOString() }).eq('id', data.id)
+        else await supabase.from('time_tracking').insert({ user_id: uid, session_date: today, total_seconds: secs, last_ping: new Date().toISOString() })
+        setTotalTime(t => t + secs)
         setActiveDays(a => a.includes(today) ? a : [...a, today])
-      } catch { /* ignoré */ }
+      } catch { pending += secs } finally { sending = false }
     }
-    const i = setInterval(ping, 30000)
-    return () => clearInterval(i)
+    const tick = () => {
+      if (document.visibilityState !== 'visible' || !leader()) return
+      const idle = Date.now() - lastAct, inVideo = document.activeElement?.tagName === 'IFRAME'
+      if (idle < IDLE || (inVideo && idle < VIDEO)) pending += TICK
+      if (pending >= 60) flush()
+    }
+    const leave = () => { if (document.visibilityState === 'hidden') flush() }
+    const i = setInterval(tick, TICK * 1000)
+    document.addEventListener('visibilitychange', leave)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      clearInterval(i); flush()
+      events.forEach(e => window.removeEventListener(e, act))
+      document.removeEventListener('visibilitychange', leave); window.removeEventListener('pagehide', flush)
+      try { if (JSON.parse(localStorage.getItem(KEY) || 'null')?.id === tabId) localStorage.removeItem(KEY) } catch {}
+    }
   }, [uid])
 
   // ── Navigation ──

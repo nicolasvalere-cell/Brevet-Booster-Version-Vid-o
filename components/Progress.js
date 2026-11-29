@@ -1,9 +1,9 @@
 'use client'
 import { Icon, Bar, CountUp } from './ui'
-import { getLevel, getNextLevel, milestones, fmtTime, hueOf, splitSection, DEFAULT_BREVET_DATE } from '../lib/gamification'
+import { getLevel, getNextLevel, milestones, fmtTime, hueOf, splitSection, DEFAULT_BREVET_DATE, parisDay } from '../lib/gamification'
 
 const DAY = 86400000
-const isoDay = d => new Date(d).toISOString().slice(0, 10)
+const isoDay = d => parisDay(new Date(d).getTime())
 const frDate = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
 const gap = days => days >= 60 ? `${Math.round(days / 30)} mois` : days >= 14 ? `${Math.round(days / 7)} semaines` : `${days} jour${days > 1 ? 's' : ''}`
 
