@@ -512,3 +512,84 @@ table.t tr:last-child td { border-bottom: 0; }
 
 /* Orbite du programme : cartes aux contours lumineux qui tournent */
 .orbit-card { border: 2px solid transparent; background: linear-gradient(165deg, color-mix(in srgb, var(--h) 60%, #fff), #fff 62%) padding-box, conic-gradient(from var(--ang), var(--hk), #fff, var(--h), var(--hk)) border-box; animation: ang 6s linear infinite; }
+
+/* ═══ Examens : l'escalier en marches lumineuses ═══
+   Les marches sont en verre ; la bille monte depuis le sol et chaque marche validée s'allume quand elle s'y pose
+   (délai --d = moment de l'atterrissage), avec un faisceau de lumière. La marche du prochain niveau s'allume en violet. */
+.stairs { position: relative; height: 330px; display: flex; align-items: flex-end; gap: 8px; padding: 80px 4px 0; border-radius: var(--r-xl); }
+.stairs.tilt { transform: perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+.stairs.tilt::after { display: none; }
+.stair { flex: 1; min-width: 0; height: calc(24% + var(--i) * 7.4%); position: relative; isolation: isolate; border-radius: 14px 14px 6px 6px; display: grid; align-content: start; justify-items: center; gap: 4px; padding-top: 10px; font: 800 14px var(--f-d);
+  color: rgba(255,255,255,.72); background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)); border: 1px solid rgba(255,255,255,.26); box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: translate .25s cubic-bezier(.2,.8,.2,1); }
+.stair:hover { translate: 0 -4px; }
+.stair .sn { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); }
+.stair .ss .stars { font-size: 9px; letter-spacing: 0; }
+.stair .sflag { position: absolute; top: 4px; right: 6px; color: #FFD36E; }
+/* Couche lumineuse (allumée à l'atterrissage) et reflet qui balaie */
+.stair .slit { position: absolute; inset: -1px; z-index: -1; border-radius: inherit; overflow: hidden; opacity: 0; }
+.stair .slit::after { content: ""; position: absolute; top: -40%; bottom: -40%; width: 60%; background: linear-gradient(105deg, transparent, rgba(255,255,255,.85), transparent); transform: translateX(-160%); }
+.stair .sbeam { position: absolute; left: 12%; right: 12%; bottom: 100%; height: 0; border-radius: 10px 10px 0 0; pointer-events: none; z-index: -2; }
+@keyframes litOn { 0% { opacity: 0; filter: brightness(2.2); } 35% { opacity: 1; filter: brightness(1.6); } 100% { opacity: 1; filter: none; } }
+@keyframes beamOn { 0% { height: 0; opacity: 0; } 30% { height: 110px; opacity: 1; } 100% { height: 64px; opacity: .55; } }
+@keyframes beamBreath { 0%, 100% { height: 64px; opacity: .55; } 50% { height: 82px; opacity: .8; } }
+@keyframes sweep { 0% { transform: translateX(-160%); } 25%, 100% { transform: translateX(260%); } }
+@keyframes fadeIn { to { opacity: 1; } }
+@keyframes txtDone { to { color: #0F7A5C; border-color: transparent; } }
+@keyframes snDone { to { background: #0F7A5C; color: #fff; border-color: transparent; } }
+.stair.done { animation: txtDone .2s linear var(--d) both; }
+.stair.done .slit { background: linear-gradient(180deg, #A8F0D6, #fff 75%); animation: litOn .7s ease-out var(--d) both; }
+.stair.done .slit::after { animation: sweep 5s ease-in-out calc(var(--d) + 1.6s + var(--i) * .12s) infinite; }
+.stair.done .sbeam { background: linear-gradient(to top, rgba(124,255,178,.55), transparent); animation: beamOn 1s ease-out var(--d) both, beamBreath 3.2s ease-in-out calc(var(--d) + 1s + var(--i) * .2s) infinite; }
+.stair.done .sn { animation: snDone .2s linear var(--d) both; }
+.stair.done .ss { opacity: 0; animation: fadeIn .4s ease-out calc(var(--d) + .15s) both; }
+/* Prochain niveau : s'allume en violet à l'arrivée de la bille, puis pulse */
+@keyframes txtCur { to { color: #6A4FD0; border-color: transparent; } }
+@keyframes snCur { to { background: linear-gradient(135deg, #6E5BFF, #A64BFF 55%, #FF5FA2); color: #fff; border-color: transparent; } }
+@keyframes stairGlow { 0%, 100% { box-shadow: 0 0 0 2px #CBBEFF, 0 0 18px -4px #A64BFF; } 50% { box-shadow: 0 0 0 3px #fff, 0 0 42px 4px #A64BFF; } }
+.stair.cur { animation: txtCur .2s linear var(--d) both, stairGlow 2.2s ease-in-out calc(var(--d) + .8s) infinite; }
+.stair.cur .slit { background: linear-gradient(180deg, #E5DBFF, #fff 75%); animation: litOn .7s ease-out var(--d) both; }
+.stair.cur .sbeam { background: linear-gradient(to top, rgba(166,75,255,.6), transparent); animation: beamOn 1s ease-out var(--d) both, beamBreath 2.2s ease-in-out calc(var(--d) + 1s) infinite; }
+.stair.cur .sn { animation: snCur .2s linear var(--d) both; }
+/* Prochain niveau en pause (36 h après un échec) : orange */
+@keyframes txtWait { to { color: #8A5500; border-color: transparent; } }
+@keyframes snWait { to { background: #FFB648; color: #fff; border-color: transparent; } }
+.stair.cur.wait { animation: txtWait .2s linear var(--d) both; }
+.stair.cur.wait .slit { background: linear-gradient(180deg, #FFE7B3, #fff 75%); }
+.stair.cur.wait .sbeam { background: linear-gradient(to top, rgba(255,182,72,.55), transparent); }
+.stair.cur.wait .sn { animation: snWait .2s linear var(--d) both; }
+.stair.sel { box-shadow: 0 0 0 3px #fff; }
+.stair.cur.sel { outline: 3px solid #fff; outline-offset: 2px; }
+/* La bille : montée pilotée en JS (Web Animations), puis petit rebond tranquille ; onde lumineuse à l'arrivée */
+.sfx { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.sball { position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #fff, #CBBEFF 30%, #6E5BFF 65%, #A64BFF); box-shadow: 0 0 0 3px #fff, 0 0 22px #A64BFF; transform-origin: 50% 100%; transform: translate(var(--bx), var(--by)); opacity: 0; }
+.sfx.idle .sball { opacity: 1; animation: ballBob 2.2s ease-in-out infinite; }
+@keyframes ballBob { 0%, 100% { transform: translate(var(--bx), var(--by)); } 50% { transform: translate(var(--bx), calc(var(--by) - 9px)); } }
+.sshadow { position: absolute; left: 0; top: 0; width: 26px; height: 8px; border-radius: 50%; background: rgba(10, 4, 40, .55); filter: blur(2px); translate: var(--bx) calc(var(--by) + 24px); opacity: 0; }
+.sfx.idle .sshadow { opacity: 1; animation: shadowBob 2.2s ease-in-out infinite; }
+@keyframes shadowBob { 50% { scale: .75; opacity: .6; } }
+.sring { position: absolute; left: 0; top: 0; width: 26px; height: 10px; border-radius: 50%; border: 2px solid #fff; translate: var(--bx) calc(var(--by) + 20px); opacity: 0; box-shadow: 0 0 12px #A64BFF; animation: ringHit .9s ease-out var(--rd) both; }
+@keyframes ringHit { from { opacity: 1; scale: .6; } to { opacity: 0; scale: 3.4; } }
+/* Détail du niveau choisi */
+.stair-detail { display: flex; align-items: center; gap: 14px; padding: 16px 18px; flex-wrap: wrap; }
+.stair-detail .sd-num { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; font: 800 18px var(--f-d); background: var(--brand); color: #fff; box-shadow: 0 10px 22px -10px rgba(166,75,255,.9); }
+.stair-detail.done .sd-num { background: #0F7A5C; box-shadow: none; }
+.stair-detail.locked .sd-num { background: #ECE8F8; color: #8F8BAB; box-shadow: none; }
+.stair-detail.wait .sd-num { background: #FFB648; }
+.stair-detail .sd-txt { flex: 1 1 240px; min-width: 0; display: grid; gap: 4px; }
+.stair-detail .sd-txt b { font: 800 19px var(--f-d); letter-spacing: -.02em; }
+.stair-detail .sd-go { background: var(--brand); color: #fff; padding: 13px 22px; box-shadow: 0 14px 30px -14px rgba(166,75,255,.9); }
+@media (max-width: 560px) {
+  .stairs { height: 260px; gap: 4px; padding-top: 70px; }
+  .stair { font-size: 12px; border-radius: 10px 10px 4px 4px; padding-top: 6px; }
+  .stair .sn { width: 22px; height: 22px; }
+  .stair .ss, .stair .sflag { display: none; }
+}
+/* Sans animation : tout est directement allumé */
+@media (prefers-reduced-motion: reduce) {
+  .stair.done .slit, .stair.cur .slit, .stair.done .ss { opacity: 1; }
+  .stair.done { color: #0F7A5C; }
+  .stair.cur { color: #6A4FD0; }
+  .stair.done .sn { background: #0F7A5C; color: #fff; }
+  .stair.cur .sn { background: var(--brand); color: #fff; }
+}

@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { Icon, Bar, Ring, Stars } from './ui'
 import { EXAM_PASS, EXAM_COOLDOWN_H } from '../lib/gamification'
@@ -156,44 +156,114 @@ export default function Exams({ userId, earnXP, onResultsChange, onCelebrate }) 
     )
   }
 
-  // ── Parcours ──
+  // ── Parcours : l'escalier ──
   const st = names.map((_, i) => examStatus(names, results, i))
   const done = st.filter(s => s.status === 'done').length
   return (
-    <main className="page narrow">
+    <main className="page">
       <section className="page-head">
         <div><h1 className="h1">Examens blancs</h1><p>{EXAM_PASS}/10 pour valider un niveau · {EXAM_COOLDOWN_H} h de pause après un échec</p></div>
         <div className="glass" style={{ padding: '10px 16px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ width: 110 }}><Bar value={done} max={names.length || 1} /></span><b className="num">{done}/{names.length}</b>
         </div>
       </section>
-      <div className="road" style={{ '--road': names.length > 1 ? Math.min(1, done / (names.length - 1)) : 0 }}>
+      {names.length > 0
+        ? <Staircase names={names} st={st} onStart={start} />
+        : <section className="glass center" style={{ padding: 28 }}><p className="mu">Les examens blancs arrivent bientôt.</p></section>}
+    </main>
+  )
+}
+
+// Escalier des niveaux : les marches validées sortent du sol une à une, puis la bille tombe sur la marche du prochain niveau.
+// Cliquer une marche affiche son détail dessous ; seul un niveau ouvert peut être lancé.
+function Staircase({ names, st, onStart }) {
+  const allDone = st.every(s => s.status === 'done')
+  const cur = allDone ? names.length - 1 : st.findIndex(s => s.status !== 'done')
+  const [sel, setSel] = useState(cur)
+  const box = useRef(null), steps = useRef([])
+  const [ball, setBall] = useState(null)
+  // Rythme de la montée : la bille part du sol, saute de marche en marche ; chaque marche s'allume quand elle s'y pose
+  const T0 = .35, HOP = .42, LAND = .75
+  const landAt = i => T0 + (i + LAND) * HOP
+  const ballRef = useRef(null), played = useRef(false)
+  const [idle, setIdle] = useState(false)
+
+  // Position de la bille au-dessus de la marche en cours (recalculée si la fenêtre change de taille)
+  useLayoutEffect(() => {
+    const place = () => { const s = steps.current[cur]; if (s) setBall({ x: s.offsetLeft + s.offsetWidth / 2 - 13, y: s.offsetTop - 26 }) }
+    place(); window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [cur, names.length])
+
+  // La montée, jouée une seule fois à l'ouverture de la page
+  useEffect(() => {
+    if (!ball || played.current || allDone) return
+    played.current = true
+    const el = ballRef.current
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setIdle(true); return }
+    const P = steps.current.slice(0, cur + 1).map(s => [s.offsetLeft + s.offsetWidth / 2 - 13, s.offsetTop - 26])
+    const s0 = steps.current[0], ground = [P[0][0] - 56, s0.offsetTop + s0.offsetHeight - 26]
+    const total = T0 + (cur + 1) * HOP + .12, f = []
+    const at = (t, [x, y], sx = 1, sy = 1, o = 1) => f.push({ offset: Math.min(1, t / total), transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${sx}, ${sy})`, opacity: o })
+    at(0, ground, 1, 1, 0); at(T0 * .6, ground)
+    P.forEach((b, j) => {
+      const a = j ? P[j - 1] : ground, t = T0 + j * HOP, h = 34 + Math.abs(b[1] - a[1]) * .6
+      for (let k = 0; k <= 6; k++) { const u = k / 6, x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u - Math.sin(Math.PI * u) * h
+        at(t + u * LAND * HOP, [x, y], k === 0 ? 1.12 : u === .5 ? .9 : 1, k === 0 ? .9 : u === .5 ? 1.12 : 1) }
+      at(t + LAND * HOP + .04, b, 1.2, .8); at(t + .95 * HOP, b)
+    })
+    at(total, P[cur])
+    const anim = el.animate(f, { duration: total * 1000, easing: 'linear', fill: 'forwards' })
+    anim.onfinish = () => { anim.cancel(); setIdle(true) }
+    return () => anim.cancel()
+  }, [ball, cur, allDone])
+
+  const s = st[sel], d = diffOf(sel)
+  return (
+    <>
+      <section className="stairs tilt" ref={box} aria-label="Les niveaux d'examen">
         {names.map((n, i) => {
-          const s = st[i], d = diffOf(i)
-          const clickable = s.status === 'open'
+          const k = st[i].status
           return (
-            <button key={n} className={`lvl glass ${clickable ? 'hover-lift' : ''} ${s.status}`} onClick={() => clickable && start(n)} disabled={!clickable} style={{ cursor: clickable ? 'pointer' : 'default' }}>
-              <span className="node">{s.status === 'done' ? <Icon name="check" size={18} stroke={3} /> : s.status === 'wait' ? <Icon name="clock" size={18} /> : s.status === 'locked' ? <Icon name="lock" size={16} /> : i + 1}</span>
-              <span className="info">
-                <b>Niveau {i + 1}</b>
-                <span className="small mu">
-                  {s.status === 'done' && `Validé · meilleur score ${s.best}/${s.total}`}
-                  {s.status === 'open' && (s.best != null ? `Meilleur score ${s.best}/${s.total} · à toi de jouer` : '10 questions · à toi de jouer')}
-                  {s.status === 'wait' && `Réessaie dans ${s.hours} h · meilleur score ${s.best}/${s.total}`}
-                  {s.status === 'locked' && `Valide le niveau ${i} pour débloquer`}
-                </span>
-              </span>
-              {s.status === 'done' ? <Stars n={starsFor(s.best)} /> : <span className={`pill ${d.cls}`}>{d.label}</span>}
+            <button key={n} ref={el => { steps.current[i] = el }} type="button" onClick={() => setSel(i)}
+              className={`stair ${k} ${i === sel ? 'sel' : ''} ${i === cur && !allDone ? 'cur' : ''}`}
+              style={{ '--i': i, '--d': `${i <= cur ? landAt(i) : 0}s` }}
+              aria-label={`Niveau ${i + 1}`} aria-pressed={i === sel}>
+              <span className="slit" aria-hidden="true" /><span className="sbeam" aria-hidden="true" />
+              <span className="sn">{k === 'done' ? <Icon name="check" size={15} stroke={3} /> : k === 'wait' ? <Icon name="clock" size={14} /> : i + 1}</span>
+              {k === 'done' && <span className="ss"><Stars n={starsFor(st[i].best)} /></span>}
+              {i === names.length - 1 && <span className="sflag"><Icon name="trophy" size={16} /></span>}
             </button>
           )
         })}
-      </div>
-      {names.length > 0 && done === names.length && (
+        {ball && !allDone && (
+          <span className={`sfx ${idle ? 'idle' : ''}`} style={{ '--bx': `${ball.x}px`, '--by': `${ball.y}px`, '--rd': `${landAt(cur)}s` }} aria-hidden="true">
+            <span className="sshadow" /><span className="sring" /><span className="sball" ref={ballRef} />
+          </span>
+        )}
+      </section>
+
+      <section className={`stair-detail glass ${s.status}`}>
+        <span className="sd-num">{s.status === 'done' ? <Icon name="check" size={20} stroke={3} /> : s.status === 'locked' ? <Icon name="lock" size={18} /> : sel + 1}</span>
+        <div className="sd-txt">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><b>Niveau {sel + 1}</b><span className={`pill ${d.cls}`}>{d.label}</span>{s.status === 'done' && <Stars n={starsFor(s.best)} />}</div>
+          <span className="small mu">
+            {s.status === 'done' && `Validé · meilleur score ${s.best}/${s.total}`}
+            {s.status === 'open' && (s.best != null ? `10 questions · meilleur score ${s.best}/${s.total} · il faut ${EXAM_PASS}/10` : `10 questions · il faut ${EXAM_PASS}/10 pour monter d'une marche`)}
+            {s.status === 'wait' && `Pause en cours : réessaie dans ${s.hours} h · meilleur score ${s.best}/${s.total}`}
+            {s.status === 'locked' && `Valide d'abord le niveau ${sel} pour débloquer cette marche.`}
+          </span>
+        </div>
+        {s.status === 'open' && <button className="btn sd-go" onClick={() => onStart(names[sel])}>Commencer<Icon name="right" size={16} /></button>}
+        {s.status !== 'open' && sel !== cur && !allDone && <button className="btn ghost sm" onClick={() => setSel(cur)}>Prochain niveau</button>}
+      </section>
+
+      {allDone && (
         <section className="glass center" style={{ padding: 28 }}>
           <Icon name="trophy" size={40} />
           <h2 className="h2">Tous les niveaux validés. Tu es prêt pour le brevet !</h2>
         </section>
       )}
-    </main>
+    </>
   )
 }
