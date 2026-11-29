@@ -228,7 +228,7 @@ function Student({ user, onLogout }) {
   let content = null
   const p = route.page
   if (p === 'home') content = <Home user={user} sections={sections} doneVideos={doneVideos} doneChapters={doneChapters} streak={streak} xp={xp} dueCount={dueCount} exams={exams} resume={resume} daysLeft={daysLeft} prof={prof} onNav={nav} onResume={() => resume && openChapter(resume.chapter.id, resume.video.id)} onOpenChapter={(id, vid) => openChapter(id, vid)} />
-  else if (p === 'course') content = <CourseIndex sections={sections} doneVideos={doneVideos} doneChapters={doneChapters} focusSectionId={route.sectionId} onOpenChapter={id => openChapter(id)} />
+  else if (p === 'course') content = <CourseIndex key={route.sectionId || 'all'} sections={sections} doneVideos={doneVideos} doneChapters={doneChapters} focusSectionId={route.sectionId} currentSectionIndex={resume?.sectionIndex ?? 0} currentChapterId={resume?.chapter.id} onOpenChapter={id => openChapter(id)} />
   else if (p === 'chapter') {
     const e = allChapters.find(x => x.c.id === route.chapterId)
     if (e) {
@@ -249,7 +249,7 @@ function Student({ user, onLogout }) {
   else if (p === 'progress') content = <Progress sections={sections} doneVideos={doneVideos} doneChapters={doneChapters} xp={xp} streak={streak} totalTime={totalTime} />
 
   return (
-    <Shell user={user} page={p} onNav={id => nav(id)} onLogout={onLogout} prof={prof} menuExtra={[{ id: 'progress', label: 'Mes progrès', icon: 'chart' }]}>
+    <Shell user={user} page={p} onNav={id => nav(id)} onLogout={onLogout} prof={prof} >
       {content || <main className="page"><p className="mu">Page introuvable.</p></main>}
       {toast && <Toast message={toast} />}
       {xpPop && <XpPop key={xpPop.t} xp={xpPop.xp} label={xpPop.label} />}

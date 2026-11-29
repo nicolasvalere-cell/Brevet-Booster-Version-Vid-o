@@ -1,47 +1,58 @@
 'use client'
-import { useEffect } from 'react'
-import { Icon, Bar, Ring } from './ui'
-import { ChapterCard } from './Home'
+import { useState } from 'react'
+import { Icon, Ring } from './ui'
+import Orbit from './Orbit'
 import { hueOf, splitTitle, splitSection, getVideoEmbed } from '../lib/gamification'
 
-export function CourseIndex({ sections, doneVideos, doneChapters, focusSectionId, onOpenChapter }) {
-  useEffect(() => {
-    if (!focusSectionId) return
-    const el = document.getElementById(`mod-${focusSectionId}`)
-    if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
-  }, [focusSectionId])
+// Programme : l'orbite des modules en haut, la liste des chapitres du module choisi en dessous.
+export function CourseIndex({ sections, doneVideos, doneChapters, focusSectionId, currentSectionIndex = 0, currentChapterId, onOpenChapter }) {
+  const start = Math.max(0, focusSectionId ? sections.findIndex(s => s.id === focusSectionId) : currentSectionIndex)
+  const [sel, setSel] = useState(start)
   const totalVids = sections.reduce((a, s) => a + s.chapters.reduce((b, c) => b + c.videos.length, 0), 0)
   const totalCh = sections.reduce((a, s) => a + s.chapters.length, 0)
+  const s = sections[sel]
 
   return (
     <main className="page">
       <section className="page-head">
-        <div><h1 className="h1">Cours</h1><p className="num">{totalCh} chapitres · {totalVids} vidéos · 3 fiches PDF par chapitre</p></div>
+        <div><h1 className="h1">Ton programme</h1><p className="num">{sections.length} modules · {totalCh} chapitres · {totalVids} vidéos. Choisis un module, puis un chapitre.</p></div>
       </section>
+      {sections.length > 0 && <Orbit sections={sections} doneChapters={doneChapters} selected={sel} onSelect={setSel} />}
+      {s && <ModulePanel key={s.id} section={s} index={sel} doneVideos={doneVideos} doneChapters={doneChapters} currentId={currentChapterId} onOpenChapter={onOpenChapter} />}
+    </main>
+  )
+}
 
-      {sections.map((s, i) => {
-        const h = hueOf(i)
-        const st = splitSection(s.title)
-        const d = s.chapters.filter(c => doneChapters.has(c.id)).length
+// Carte blanche d'un module : titre, anneau d'avancement, puis une ligne par chapitre
+export function ModulePanel({ section, index, doneVideos, doneChapters, currentId, onOpenChapter }) {
+  const h = hueOf(index), st = splitSection(section.title)
+  const d = section.chapters.filter(c => doneChapters.has(c.id)).length
+  return (
+    <section className="panel glass rise" style={{ '--h': h.h, '--hk': h.k }}>
+      <div className="panel-head">
+        <div className="tt">
+          <div className="eyebrow" style={{ color: h.k }}>{st.num === '0' ? 'Bienvenue' : st.tag}</div>
+          <h2>{st.title}</h2>
+        </div>
+        <Ring pct={section.chapters.length ? (d / section.chapters.length) * 100 : 0} size={64} a={h.k} b={h.h}><span style={{ fontSize: 14 }}>{d}/{section.chapters.length}</span></Ring>
+      </div>
+      {section.chapters.map(c => {
+        const t = splitTitle(c.title)
+        const dv = c.videos.filter(v => doneVideos.has(v.id)).length
+        const done = doneChapters.has(c.id), cur = !done && (c.id === currentId || (!currentId && dv > 0))
+        const nDocs = [c.pdf_url, c.exercises_pdf_url, c.eval_pdf_url].filter(Boolean).length
         return (
-          <section key={s.id} id={`mod-${s.id}`} style={{ display: 'grid', gap: 12, '--h': h.h, '--hk': h.k, scrollMarginTop: 90 }}>
-            <div className="sec-head glass tint">
-              <span className="k">{st.num === '0' ? '00' : String(st.num).padStart(2, '0')}</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="eyebrow" style={{ color: h.k }}>{st.tag}</div>
-                <h2>{st.title}</h2>
-              </div>
-              <div style={{ width: 140, display: 'grid', gap: 6 }} className="small mu num">
-                <Bar value={d} max={s.chapters.length} color={h.k} />{d}/{s.chapters.length} terminés
-              </div>
-            </div>
-            <div className="ch-grid">
-              {s.chapters.map(c => <ChapterCard key={c.id} c={c} doneVideos={doneVideos} done={doneChapters.has(c.id)} onClick={() => onOpenChapter(c.id)} />)}
-            </div>
-          </section>
+          <button key={c.id} className={`chrow ${done ? 'done' : ''} ${cur ? 'cur' : ''}`} onClick={() => onOpenChapter(c.id)}>
+            <span className="n">{done ? <Icon name="check" size={16} stroke={3} /> : t.num || <Icon name="sparkle" size={15} />}</span>
+            <span style={{ minWidth: 0 }}>
+              <span className="t">{t.title}</span>
+              <span className="s num">{dv}/{c.videos.length} vidéo{c.videos.length > 1 ? 's' : ''}{nDocs ? ` · ${nDocs} fiche${nDocs > 1 ? 's' : ''}` : ''}</span>
+            </span>
+            <span className="st">{done ? <><Icon name="check" size={13} stroke={3} /><span>Terminé</span></> : cur ? <><Icon name="play" size={11} /><span>Continuer</span></> : <><span>Commencer</span><Icon name="right" size={14} /></>}</span>
+          </button>
         )
       })}
-    </main>
+    </section>
   )
 }
 
@@ -80,7 +91,7 @@ export function ChapterView({ section, sectionIndex, chapter, video, doneVideos,
             <button className="back" onClick={onBack} style={{ padding: 0 }}><Icon name="left" size={16} />Cours</button>
             <span className="modchip">{st.num === '0' ? 'Bienvenue' : `${st.tag} · ${st.title}`}</span>
           </div>
-          <h1>{t.num && <span style={{ color: h.k }}>{t.num}. </span>}{t.title}</h1>
+          <h1>{t.num && <span style={{ color: h.h }}>{t.num}. </span>}{t.title}</h1>
         </div>
       </header>
 

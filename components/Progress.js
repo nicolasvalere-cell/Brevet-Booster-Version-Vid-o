@@ -40,7 +40,7 @@ export default function Progress({ sections, doneVideos, doneChapters, xp, strea
           {ms.map((m, i) => {
             const h = hueOf(i)
             return (
-              <div key={m.id} className="mod glass" style={{ '--hk': h.k, opacity: m.done ? 1 : .6, minHeight: 116 }}>
+              <div key={m.id} className={`mod glass ${m.done ? '' : 'locked'}`} style={{ '--hk': h.k, minHeight: 116 }}>
                 <span style={{ width: 34, height: 34, borderRadius: 12, display: 'grid', placeItems: 'center', background: m.done ? h.k : 'var(--track)', color: m.done ? '#fff' : 'var(--mu)' }}>
                   <Icon name={m.done ? 'star' : 'lock'} size={16} />
                 </span>

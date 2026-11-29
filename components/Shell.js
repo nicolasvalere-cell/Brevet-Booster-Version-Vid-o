@@ -2,17 +2,35 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon, Scene } from './ui'
 
+// L'essentiel seulement : les cours et les examens blancs (flashcards et jeux retirés du menu, le code est conservé)
 const STUDENT_NAV = [
   { id: 'home', label: 'Accueil', icon: 'home' },
   { id: 'course', label: 'Cours', icon: 'book' },
-  { id: 'flashcards', label: 'Flashcards', short: 'Cartes', icon: 'cards' },
   { id: 'exams', label: 'Examens', icon: 'target' },
-  { id: 'games', label: 'Jeux', icon: 'game' },
+  { id: 'progress', label: 'Progrès', icon: 'chart' },
 ]
 
 export default function Shell({ user, page, onNav, onLogout, prof, nav = STUDENT_NAV, menuExtra, children }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
+  // Les éléments .tilt s'inclinent légèrement sous la souris
+  useEffect(() => {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let cur = null
+    const reset = el => { ['--rx', '--ry', '--glow'].forEach(p => el.style.removeProperty(p)) }
+    const move = e => {
+      const el = e.target.closest?.('.tilt')
+      if (cur && cur !== el) { reset(cur); cur = null }
+      if (!el) return
+      cur = el
+      const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
+      el.style.setProperty('--ry', `${((x - .5) * 6).toFixed(2)}deg`); el.style.setProperty('--rx', `${((.5 - y) * 5).toFixed(2)}deg`)
+      el.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`); el.style.setProperty('--my', `${(y * 100).toFixed(1)}%`); el.style.setProperty('--glow', '1')
+    }
+    const leave = () => { if (cur) { reset(cur); cur = null } }
+    document.addEventListener('pointermove', move); document.addEventListener('pointerleave', leave)
+    return () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerleave', leave) }
+  }, [])
   useEffect(() => {
     if (!open) return
     const close = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }

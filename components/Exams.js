@@ -150,7 +150,7 @@ export default function Exams({ userId, earnXP, onResultsChange, onCelebrate }) 
             : <button className="btn ok" onClick={submit}><Icon name="check" size={16} stroke={2.6} />Terminer ({answered}/{qs.length})</button>}
         </div>
         <div className="chips" aria-label="Aller à une question">
-          {qs.map((x, i) => <button key={x.id} className={`chip num ${i === qi ? 'on' : ''}`} style={answers[x.id] && i !== qi ? { background: 'rgba(158,197,255,.5)', color: '#1D4A9A' } : undefined} onClick={() => setQi(i)}>{i + 1}</button>)}
+          {qs.map((x, i) => <button key={x.id} className={`chip num ${i === qi ? 'on' : answers[x.id] ? 'answered' : ''}`}  onClick={() => setQi(i)}>{i + 1}</button>)}
         </div>
       </main>
     )
@@ -167,7 +167,7 @@ export default function Exams({ userId, earnXP, onResultsChange, onCelebrate }) 
           <span style={{ width: 110 }}><Bar value={done} max={names.length || 1} /></span><b className="num">{done}/{names.length}</b>
         </div>
       </section>
-      <div className="road">
+      <div className="road" style={{ '--road': names.length > 1 ? Math.min(1, done / (names.length - 1)) : 0 }}>
         {names.map((n, i) => {
           const s = st[i], d = diffOf(i)
           const clickable = s.status === 'open'

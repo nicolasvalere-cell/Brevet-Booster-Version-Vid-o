@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 const P = {
   home: <><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></>,
@@ -43,8 +43,12 @@ export function Icon({ name, size = 18, stroke = 2, style, className }) {
   )
 }
 
+// L'anneau part de 0 puis se remplit jusqu'à sa valeur (transition CSS sur --p)
 export function Ring({ pct = 0, size = 120, a, b, children }) {
-  const style = { '--p': Math.max(0, Math.min(100, Math.round(pct))), '--rs': `${size}px` }
+  const target = Math.max(0, Math.min(100, Math.round(pct)))
+  const [p, setP] = useState(0)
+  useEffect(() => { const t = requestAnimationFrame(() => setP(target)); return () => cancelAnimationFrame(t) }, [target])
+  const style = { '--p': p, '--rs': `${size}px` }
   if (a) style['--ra'] = a
   if (b) style['--rb'] = b
   return <div className="ring" style={style}><b>{children ?? <>{Math.round(pct)}<small>%</small></>}</b></div>
@@ -109,8 +113,48 @@ export function Confetti({ seed }) {
   )
 }
 
+// Fond : halos colorés + poussière d'étoiles qui monte doucement (en pause si l'onglet est caché)
 export function Scene() {
-  return <div className="scene" aria-hidden="true"><span className="blob b1" /><span className="blob b2" /><span className="blob b3" /><span className="blob b4" /></div>
+  const ref = useRef(null)
+  useEffect(() => {
+    const c = ref.current; if (!c) return
+    const x = c.getContext('2d')
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    let w = 0, h = 0, P = [], raf = 0
+    const size = () => {
+      w = c.width = window.innerWidth * dpr; h = c.height = window.innerHeight * dpr
+      const n = Math.round(Math.min(110, (window.innerWidth * window.innerHeight) / 12000))
+      P = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, r: (Math.random() * 1.3 + .3) * dpr, v: (Math.random() * .18 + .04) * dpr, t: Math.random() * 6.28, s: Math.random() * .02 + .01 }))
+    }
+    const draw = () => {
+      x.clearRect(0, 0, w, h)
+      for (const p of P) {
+        if (!still) { p.y -= p.v; p.t += p.s; if (p.y < -4) { p.y = h + 4; p.x = Math.random() * w } }
+        const a = .25 + .6 * Math.abs(Math.sin(p.t))
+        x.fillStyle = `rgba(225,220,255,${a.toFixed(2)})`; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 6.283); x.fill()
+      }
+      if (!still && document.visibilityState === 'visible') raf = requestAnimationFrame(draw)
+    }
+    const vis = () => { cancelAnimationFrame(raf); if (document.visibilityState === 'visible') draw() }
+    size(); draw()
+    window.addEventListener('resize', size); document.addEventListener('visibilitychange', vis)
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', size); document.removeEventListener('visibilitychange', vis) }
+  }, [])
+  return <div className="scene" aria-hidden="true"><span className="blob b1" /><span className="blob b2" /><span className="blob b3" /><span className="blob b4" /><canvas ref={ref} /></div>
+}
+
+// Nombre qui défile de 0 jusqu'à sa valeur
+export function CountUp({ value = 0, duration = 900 }) {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setN(value); return }
+    let raf, t0
+    const step = t => { t0 ??= t; const k = Math.min(1, (t - t0) / duration); setN(Math.round(value * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(step) }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [value, duration])
+  return <>{n}</>
 }
 
 export function Loader() {
