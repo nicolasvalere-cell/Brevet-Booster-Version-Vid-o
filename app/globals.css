@@ -593,3 +593,28 @@ table.t tr:last-child td { border-bottom: 0; }
   .stair.done .sn { background: #0F7A5C; color: #fff; }
   .stair.cur .sn { background: var(--brand); color: #fff; }
 }
+
+/* ═══ Progrès : jauge « Prêt pour le brevet » ═══ */
+.ready { display: grid; gap: 14px; }
+.ready .gauge { position: relative; width: min(380px, 100%); margin: 0 auto; }
+.ready .gauge svg { width: 100%; display: block; overflow: visible; }
+.ready .arc { fill: none; stroke-width: 22; stroke-linecap: round; }
+.ready .val { stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--s)); animation: gaugeFill 2s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 0 10px rgba(166,75,255,.8)); }
+@keyframes gaugeFill { from { stroke-dashoffset: 100; } }
+.ready .needle { transform-origin: 170px 170px; transform: rotate(calc(-90deg + var(--s) * 1.8deg)); animation: needleIn 2s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes needleIn { from { transform: rotate(-90deg); } }
+.ready .gtick { fill: rgba(255,255,255,.6); font: 600 11px var(--f-d); }
+.ready .gtxt { text-align: center; margin-top: -4px; }
+.ready .gtxt b { font: 800 48px/1 var(--f-d); letter-spacing: -.05em; }
+.ready .gtxt span { display: block; font: 600 13px var(--f-d); color: var(--mu); margin-top: 4px; }
+.ready-parts { display: grid; gap: 10px; padding: 16px 18px; }
+.ready-parts > div { display: grid; grid-template-columns: 130px minmax(0, 1fr) 48px; gap: 12px; align-items: center; font: 600 13.5px var(--f-d); }
+.ready-parts .bar { height: 9px; }
+.ready-parts .bar > i { animation: partGrow 1.6s cubic-bezier(.2,.8,.2,1) .3s both; }
+@keyframes partGrow { from { width: 0; } }
+.ready-parts b { text-align: right; }
+@media (max-width: 480px) { .ready-parts > div { grid-template-columns: 104px minmax(0, 1fr) 42px; font-size: 12.5px; } }
+.ready-tip { display: flex; align-items: center; gap: 12px; padding: 14px 18px; font: 600 14px/1.4 var(--f-d); }
+.ready-tip .ti { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
+.ready-tip.ok .ti { background: #A8F0D6; color: #0F7A5C; }
+.ready-tip.warn .ti { background: #FFE7B3; color: #8A5500; }

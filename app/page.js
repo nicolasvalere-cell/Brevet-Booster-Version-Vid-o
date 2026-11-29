@@ -57,6 +57,7 @@ function Student({ user, onLogout }) {
   const [streak, setStreak] = useState({})
   const [xp, setXp] = useState(0)
   const [totalTime, setTotalTime] = useState(0)
+  const [activeDays, setActiveDays] = useState([])
   const [dueCount, setDueCount] = useState(0)
   const [examNames, setExamNames] = useState([])
   const [examResults, setExamResults] = useState([])
@@ -80,7 +81,7 @@ function Student({ user, onLogout }) {
       supabase.from('video_progress').select('video_id, completed_at').eq('user_id', uid).eq('completed', true),
       supabase.from('chapter_progress').select('chapter_id').eq('user_id', uid).eq('completed', true),
       supabase.from('student_xp').select('total_xp').eq('user_id', uid).maybeSingle(),
-      supabase.from('time_tracking').select('total_seconds').eq('user_id', uid),
+      supabase.from('time_tracking').select('session_date, total_seconds').eq('user_id', uid),
       supabase.from('flashcards').select('id'),
       supabase.from('flashcard_mastery').select('flashcard_id, mastered, next_review').eq('user_id', uid),
       supabase.from('quiz_questions').select('exam_name'),
@@ -95,6 +96,7 @@ function Student({ user, onLogout }) {
     setDoneChapters(new Set((cp.data || []).map(r => r.chapter_id)))
     xpRef.current = sx.data?.total_xp || 0; setXp(xpRef.current)
     setTotalTime((tt.data || []).reduce((a, r) => a + (r.total_seconds || 0), 0))
+    setActiveDays((tt.data || []).filter(r => r.total_seconds > 0).map(r => r.session_date))
     const today = todayISO(); const mm = {}; (fm.data || []).forEach(r => { mm[r.flashcard_id] = r })
     setDueCount((fc.data || []).filter(c => { const m = mm[c.id]; return !m || !m.mastered || !m.next_review || m.next_review <= today }).length)
     setExamNames(sortExams((qq.data || []).map(r => r.exam_name)))
@@ -148,6 +150,7 @@ function Student({ user, onLogout }) {
         if (data) await supabase.from('time_tracking').update({ total_seconds: data.total_seconds + 30, last_ping: new Date().toISOString() }).eq('id', data.id)
         else await supabase.from('time_tracking').insert({ user_id: uid, session_date: today, total_seconds: 30, last_ping: new Date().toISOString() })
         setTotalTime(t => t + 30)
+        setActiveDays(a => a.includes(today) ? a : [...a, today])
       } catch { /* ignoré */ }
     }
     const i = setInterval(ping, 30000)
@@ -246,7 +249,7 @@ function Student({ user, onLogout }) {
   else if (p === 'flashcards') content = <Flashcards userId={uid} onDueChange={onDue} onCelebrate={celebrate} />
   else if (p === 'exams') content = <Exams userId={uid} earnXP={earnXP} onResultsChange={onExamResults} onCelebrate={celebrate} />
   else if (p === 'games') content = <Games userId={uid} earnXP={earnXP} onCelebrate={celebrate} />
-  else if (p === 'progress') content = <Progress sections={sections} doneVideos={doneVideos} doneChapters={doneChapters} xp={xp} streak={streak} totalTime={totalTime} />
+  else if (p === 'progress') content = <Progress sections={sections} doneVideos={doneVideos} doneChapters={doneChapters} xp={xp} streak={streak} totalTime={totalTime} exams={exams} videoDates={videoDates} activeDays={activeDays} brevetDate={settings.brevet_date} daysLeft={daysLeft} />
 
   return (
     <Shell user={user} page={p} onNav={id => nav(id)} onLogout={onLogout} prof={prof} >
